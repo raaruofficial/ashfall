@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>ASHFALL DESCENT — snowboard the burning mountain</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#1a1226; }
+  body { font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:#fff; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+  .hud .top { position:absolute; top:max(10px, env(safe-area-inset-top)); left:14px; right:14px; display:flex; justify-content:space-between; align-items:flex-start; }
+  .pill { background:rgba(10,6,20,.45); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); border-radius:999px; padding:7px 13px; font-size:13px; letter-spacing:.04em; }
+  .pill b { font-variant-numeric:tabular-nums; }
+  #score { font-size:22px; font-weight:800; line-height:1; }
+  #score small { display:block; font-size:10px; font-weight:600; letter-spacing:.18em; opacity:.75; margin-top:3px; }
+  #speed { text-align:right; font-size:20px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  #speed small { display:block; font-size:10px; font-weight:600; letter-spacing:.18em; opacity:.75; margin-top:3px; }
+  #shards { position:absolute; top:max(64px, calc(env(safe-area-inset-top) + 54px)); left:14px; font-size:13px; }
+  #shards b { color:#ffb347; }
+  #combo { position:absolute; top:max(64px, calc(env(safe-area-inset-top) + 54px)); right:14px; font-size:13px; border-color:rgba(255,179,71,.65); display:none; }
+  #combo b { color:#ffb347; }
+  #trickbar { position:absolute; bottom:max(64px, calc(env(safe-area-inset-bottom) + 54px)); left:0; right:0; text-align:center; font-size:15px; font-weight:700; letter-spacing:.06em; opacity:0; transition:opacity .3s; text-shadow:0 1px 8px rgba(0,0,0,.7); }
+  #trickbar.show { opacity:1; }
+  #fps { position:absolute; bottom:max(10px, env(safe-area-inset-bottom)); right:12px; font-size:11px; opacity:.55; font-variant-numeric:tabular-nums; }
+  #hint { position:absolute; bottom:max(14px, env(safe-area-inset-bottom)); left:0; right:0; text-align:center; font-size:13px; letter-spacing:.05em; opacity:.9; text-shadow:0 1px 6px rgba(0,0,0,.6); transition:opacity .6s; }
+  #toast { position:absolute; top:22%; left:0; right:0; text-align:center; font-size:26px; font-weight:800; letter-spacing:.08em; text-shadow:0 2px 14px rgba(0,0,0,.7); opacity:0; transition:opacity .25s; }
+  #toast.show { opacity:1; }
+  #toast small { display:block; font-size:13px; font-weight:600; letter-spacing:.14em; margin-top:4px; opacity:.9; }
+  .screen { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; background:radial-gradient(ellipse at 50% 120%, rgba(255,90,0,.28), transparent 55%), linear-gradient(180deg, rgba(26,18,38,.25), rgba(26,18,38,.72)); }
+  .screen.hidden { display:none; }
+  .kicker { font-size:12px; font-weight:700; letter-spacing:.42em; color:#ffb347; margin-bottom:10px; }
+  h1 { font-size:clamp(38px, 11vw, 72px); font-weight:900; line-height:.95; letter-spacing:.02em; text-shadow:0 4px 30px rgba(255,90,0,.45), 0 2px 0 rgba(0,0,0,.35); }
+  h1 em { font-style:normal; color:#ff5a00; }
+  .sub { margin-top:12px; font-size:15px; line-height:1.5; opacity:.92; max-width:340px; }
+  .controls { margin-top:18px; font-size:13px; letter-spacing:.06em; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); border-radius:12px; padding:10px 14px; line-height:1.9; }
+  .controls b { color:#ffd9a0; }
+  .bigbtn { margin-top:22px; pointer-events:auto; cursor:pointer; border:0; border-radius:999px; padding:15px 34px; font-size:17px; font-weight:800; letter-spacing:.08em; color:#1a0b00; background:linear-gradient(180deg,#ffb347,#ff5a00); box-shadow:0 8px 30px rgba(255,90,0,.5); }
+  .bigbtn:active { transform:scale(.97); }
+  .stats { margin-top:16px; font-size:15px; line-height:1.9; font-variant-numeric:tabular-nums; }
+  .stats b { color:#ffb347; }
+  .tiny { margin-top:14px; font-size:11px; opacity:.6; letter-spacing:.08em; }
+  #err { position:fixed; left:10px; right:10px; bottom:10px; z-index:50; display:none; background:#3a0d0d; border:1px solid #ff6b6b; color:#ffd7d7; border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.5; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="hud">
+  <div class="top">
+    <div class="pill" id="score">0<small>SCORE</small></div>
+    <div class="pill" id="speed">0<small>KM/H</small></div>
+  </div>
+  <div class="pill" id="shards">&#9670; <b>0</b> shards</div>
+  <div class="pill" id="combo">COMBO <b>&times;2</b></div>
+  <div id="trickbar"></div>
+  <div id="toast"></div>
+  <div id="hint">DRAG to carve &nbsp;&middot;&nbsp; TAP to jump &nbsp;&middot;&nbsp; FLICK in the air to trick</div>
+  <div id="fps"></div>
+</div>
+
+<div class="screen" id="menu">
+  <div class="kicker">POWDER &nbsp;&middot;&nbsp; EMBER &nbsp;&middot;&nbsp; GRAVITY</div>
+  <h1>ASHFALL<br><em>DESCENT</em></h1>
+  <div class="sub">Catch air off the ramps. Flick to spin and flip — stomp it clean and the combo keeps climbing. No lava, no clutter: just you, the mountain, and the air.</div>
+  <div class="controls"><b>DRAG</b> left / right to carve &nbsp;&middot;&nbsp; <b>TAP</b> to jump<br><b>FLICK in the air</b> &nbsp;&#8592;/&#8594; spin &nbsp;&middot;&nbsp; &#8593; backflip &nbsp;&middot;&nbsp; &#8595; frontflip<br>each flick adds 180&deg; &mdash; 2 flicks = 360, 5 flicks = 900<br><b>&#8592; &#8594;</b> keys spin &nbsp;&middot;&nbsp; <b>&#8593; &#8595;</b> keys flip &nbsp;&middot;&nbsp; <b>SPACE</b> jumps</div>
+  <div class="controls" style="margin-top:10px"><b>360</b> +100 &nbsp;&middot;&nbsp; <b>540</b> +200 &nbsp;&middot;&nbsp; <b>720</b> +350 &nbsp;&middot;&nbsp; <b>900</b> +500<br><b>BACKFLIP / FRONTFLIP</b> +300 &nbsp;&middot;&nbsp; <b>McTWIST</b> (flip + spin) &times;1.5<br>clean landing banks it &mdash; 540s + 900s land switch &mdash; bail and the combo is gone</div>
+  <button class="bigbtn" id="playBtn">DROP IN</button>
+  <div class="stats" id="menuStats"></div>
+  <div class="tiny">A THREE.JS PROTOTYPE &mdash; BEST RUN SAVED ON THIS DEVICE</div>
+</div>
+
+<div class="screen hidden" id="crash">
+  <div class="kicker" id="crashKicker">WRECKED</div>
+  <h1 id="crashTitle">MELTED</h1>
+  <div class="stats" id="crashStats"></div>
+  <button class="bigbtn" id="againBtn">RIDE AGAIN</button>
+  <div class="tiny">TAP ANYWHERE TO RESTART</div>
+</div>
+
+<div id="err"></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------------------------------------------------------------------------
+// ASHFALL DESCENT — endless snowboard runner down a burning mountain.
+// Three.js 0.170.0 (pinned, jsdelivr). No build step, no server, no wallet.
+// ---------------------------------------------------------------------------
+
+const $ = id => document.getElementById(id);
+const errBox = $('err');
+function showErr(msg){ errBox.style.display='block'; errBox.textContent = msg; }
+window.addEventListener('error', e => showErr('Error: ' + (e.message||e.error)));
+
+const params = new URLSearchParams(location.search);
+const AUTO = params.get('auto') === '1';      // proof rig: skip the menu
+const MUTE_FPS = params.get('fps') === '0';
+
+// --- deterministic utils ---------------------------------------------------
+function mulberry32(seed){ let a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function hash2(ix, iz){ let n = (ix*374761393 + iz*668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967295; }
+const sstep = (a,b,x) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3-2*t); };
+function vnoise(x, z){
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x-ix, fz = z-iz;
+  const a=hash2(ix,iz), b=hash2(ix+1,iz), c=hash2(ix,iz+1), d=hash2(ix+1,iz+1);
+  const u = fx*fx*(3-2*fx), v = fz*fz*(3-2*fz);
+  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v;
+}
+function fbm(x, z){ return vnoise(x,z)*0.58 + vnoise(x*2.13+7.7, z*2.13+3.1)*0.27 + vnoise(x*4.7+13.3, z*4.7+9.2)*0.15; }
+
+// --- terrain height: pure function of world (x, z) --------------------------
+function groundH(x, z){
+  const down = z * 0.16;                       // the mountain falls as z decreases
+  const bowl = Math.pow(Math.min(Math.abs(x)/58, 1.6), 2.0) * 30; // valley walls
+  const roll = (fbm(x*0.045, z*0.045) - 0.5) * 7;
+  const detail = (fbm(x*0.15+31, z*0.15+17) - 0.5) * 1.2;
+  let h = down + bowl + roll + detail;
+  const carve = sstep(26, 10, Math.abs(x));    // flatten the run line
+  const flatH = down + bowl*0.15 + (fbm(x*0.02, z*0.02)-0.5)*1.0;
+  h = h*(1-carve) + flatH*carve;
+  return h;
+}
+function slopeAt(x, z){
+  const e = 1.5;
+  const dx = (groundH(x+e, z) - groundH(x-e, z)) / (2*e);
+  const dz = (groundH(x, z+e) - groundH(x, z-e)) / (2*e);
+  return Math.hypot(dx, dz);
+}
+
+// --- renderer / scene --------------------------------------------------------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.30;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x452a52);
+scene.fog = new THREE.FogExp2(0xcf9a8a, 0.006);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth/window.innerHeight, 0.1, 900);
+camera.position.set(0, 4, 10);
+
+const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x5a3a40, 1.0);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffc890, 2.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 160;
+sun.shadow.bias = -0.0006;
+scene.add(sun); scene.add(sun.target);
+// cool fill from behind the camera: lifts camera-facing slopes out of
+// black shadow without killing the sunset
+const fill = new THREE.DirectionalLight(0x8a7aff, 0.75);
+fill.position.set(10, 40, 70); fill.target.position.set(0, 0, -20);
+scene.add(fill); scene.add(fill.target);
+
+// sunset sky dome: vertical gradient (purple zenith -> orange horizon) so the
+// sky reads as sunset, not night, and the horizon is never a flat void
+function skyDomeTex(){
+  const cv = document.createElement('canvas'); cv.width = 16; cv.height = 512;
+  const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0.00, '#1e1230'); gr.addColorStop(0.48, '#4a2340');
+  gr.addColorStop(0.50, '#f07828'); gr.addColorStop(0.55, '#8a3a44');
+  gr.addColorStop(0.75, '#4a2340'); gr.addColorStop(1.00, '#1e1230');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 512);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(700, 32, 16),
+  new THREE.MeshBasicMaterial({ map: skyDomeTex(), side: THREE.BackSide, fog: false, depthWrite: false }));
+skyDome.renderOrder = -1;
+scene.add(skyDome);
+
+// low sun disc + far peaks, glued to the rider
+function radialTex(inner, outer){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(64,64,4, 64,64,64);
+  gr.addColorStop(0, inner); gr.addColorStop(0.35, outer); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(cv);
+}
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTex('rgba(255,236,200,1)', 'rgba(255,110,30,0.55)'), transparent:true, depthWrite:false, fog:false }));
+sunSprite.scale.set(58, 58, 1);
+scene.add(sunSprite);
+
+const peakMat = new THREE.MeshBasicMaterial({ color:0x4a2f52, fog:true });
+const peaks = [];
+for (let i=0;i<5;i++){
+  const h = 90 + i*37;
+  const peak = new THREE.Mesh(new THREE.ConeGeometry(120 + i*40, h, 5), peakMat);
+  peak.position.set((i%2 ? -1 : 1) * (150 + i*55), -40 + h*0.28, -320 - i*55);
+  peak.rotation.y = i * 0.7;
+  scene.add(peak); peaks.push(peak);
+}
+
+// (lava is gone — the volcano is scenery now, not a hazard. Embers drift
+// as ambient ashfall; see updateEmbers. No lava lights, no lava deaths.)
+
+// --- shared materials / geometry --------------------------------------------
+const MAT = {
+  terrain: new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.94, metalness:0.0 }),
+  rock: new THREE.MeshStandardMaterial({ color:0x6f6a66, roughness:0.95, flatShading:true }),
+  rockDark: new THREE.MeshStandardMaterial({ color:0x4a4440, roughness:0.95, flatShading:true }),
+  pine: new THREE.MeshStandardMaterial({ color:0x1d4a2e, roughness:0.9, flatShading:true }),
+  pineSnow: new THREE.MeshStandardMaterial({ color:0xe8f0f8, roughness:0.9, flatShading:true }),
+  trunk: new THREE.MeshStandardMaterial({ color:0x4a3220, roughness:1 }),
+  ramp: new THREE.MeshStandardMaterial({ color:0xdfe9f5, roughness:0.85 }),
+  rampEdge: new THREE.MeshStandardMaterial({ color:0xff5a00, emissive:0xff5a00, emissiveIntensity:0.9, roughness:0.6 }),
+  shard: new THREE.MeshStandardMaterial({ color:0x2a1000, emissive:0xffa020, emissiveIntensity:1.8, roughness:0.3 }),
+  board: new THREE.MeshStandardMaterial({ color:0x14141c, roughness:0.35, metalness:0.25 }),
+  boardEdge: new THREE.MeshStandardMaterial({ color:0xff5a00, emissive:0xff5a00, emissiveIntensity:0.7, roughness:0.5 }),
+  jacket: new THREE.MeshStandardMaterial({ color:0x00c2d8, roughness:0.8 }),
+  pants: new THREE.MeshStandardMaterial({ color:0x1c2733, roughness:0.85 }),
+  skin: new THREE.MeshStandardMaterial({ color:0xc98d64, roughness:0.8 }),
+  helmet: new THREE.MeshStandardMaterial({ color:0xff5a00, roughness:0.35, metalness:0.15 }),
+  goggle: new THREE.MeshStandardMaterial({ color:0x101418, roughness:0.15, metalness:0.6 }),
+  post: new THREE.MeshStandardMaterial({ color:0x2a2a2a, roughness:0.8 }),
+};
+const GEO = {
+  rock: new THREE.IcosahedronGeometry(1, 0),
+  shard: new THREE.OctahedronGeometry(0.32, 0),
+  trunk: new THREE.CylinderGeometry(0.22, 0.34, 1.6, 6),
+  cone: new THREE.ConeGeometry(1, 1, 7),
+  post: new THREE.BoxGeometry(0.28, 2.4, 0.28),
+};
+function rampGeometry(len = 7, height = 2.4, width = 5.4){
+  // triangular prism: length `len` along local +x, height `height`, width `width` (extrude).
+  // At placement the mesh is rotated +90deg about Y so local +x (the high lip)
+  // points to -z: the rider climbs from the low edge up to the lip.
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(len, 0); s.lineTo(len, height); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth:width, bevelEnabled:false });
+  g.translate(0, 0, -width/2);
+  return g;
+}
+const rampGeo = rampGeometry();
+const bigairGeo = rampGeometry(9, 3.6, 5.4);
+const rampLipGeo = new THREE.BoxGeometry(5.4, 0.22, 0.5);
+
+// --- terrain segments (recycled) ---------------------------------------------
+const SEG_LEN = 64, SEG_W = 150, SEG_X = 48, SEG_Z = 26, NSEG = 5;
+const segments = [];
+const colSnow = new THREE.Color(0xf4f8ff), colSnowB = new THREE.Color(0xe2ecf7);
+const colRock = new THREE.Color(0x6b625c), colRockB = new THREE.Color(0x57504a);
+const tmpColor = new THREE.Color();
+
+function buildSegment(idx, zc){
+  const geo = new THREE.PlaneGeometry(SEG_W, SEG_LEN, SEG_X, SEG_Z);
+  geo.rotateX(-Math.PI/2);
+  const mesh = new THREE.Mesh(geo, MAT.terrain);
+  mesh.receiveShadow = true;
+  const group = new THREE.Group();
+  group.add(mesh);
+  scene.add(group);
+  const seg = { idx, zc, geo, mesh, group, features:[], ramps:[], shards:[], obstacles:[] };
+  segments.push(seg);
+  return seg;
+}
+function paintSegment(seg){
+  const pos = seg.geo.attributes.position, col = seg.geo.attributes.color || null;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i=0;i<pos.count;i++){
+    const x = pos.getX(i), z = pos.getZ(i) + seg.zc;
+    const y = groundH(x, z);
+    pos.setY(i, y);
+    // colour: snow base, rock on steep slopes
+    const sl = slopeAt(x, z);
+    const vary = hash2(Math.floor(x*2.1), Math.floor(z*2.1));
+    tmpColor.copy(colSnow).lerp(colSnowB, vary);
+    if (sl > 0.55) tmpColor.lerp(vary > 0.5 ? colRock : colRockB, sstep(0.55, 1.1, sl));
+    colors[i*3] = tmpColor.r; colors[i*3+1] = tmpColor.g; colors[i*3+2] = tmpColor.b;
+  }
+  seg.geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  pos.needsUpdate = true; seg.geo.computeVertexNormals();
+}
+
+function clearSegment(seg){
+  for (const m of seg.group.children){ if (m !== seg.mesh) seg.group.remove(m); }
+  seg.features = []; seg.ramps = []; seg.shards = []; seg.obstacles = [];
+}
+function addMesh(seg, mesh, x, z){
+  mesh.position.set(x, groundH(x, z), z);
+  mesh.castShadow = true;
+  seg.group.add(mesh);
+  return mesh;
+}
+
+// feature spawners — seeded per segment so a rebuild is deterministic
+function spawnSegment(seg, distAtCenter){
+  const rng = mulberry32((seg.idx * 2654435761) ^ 0x9e3779b9);
+  const zc = seg.zc;
+  const zTop = zc + SEG_LEN/2 - 4, zBot = zc - SEG_LEN/2 + 4;
+  const zAt = zz => distAtCenter + (zc - zz); // distance when rider reaches zz
+  // corridor the rider is expected to thread (drifts slowly)
+  const corridor = Math.sin(seg.idx * 0.9) * 9 + (rng()-0.5)*4;
+  seg.corridor = corridor;
+
+  // (no lava, no gaps — the volcano is scenery now. The only things a
+  // segment can hold are ramps, sparse obstacles, and shards.)
+
+  // --- ramps: the heart of the game. Kicker / big-air / hip, often two
+  // per segment. Landing zones are recorded so obstacles never sit in them.
+  const rampSpots = [];
+  function spawnRamp(){
+    const roll = rng();
+    const type = roll < 0.45 ? 'kicker' : roll < 0.75 ? 'bigair' : 'hip';
+    const rx = corridor + (rng()-0.5)*8;
+    const rz = zTop - 6 - rng()*36;
+    for (const s of rampSpots) if (Math.abs(rz - s.z) < 22) return null;
+    const dir = type === 'hip' ? (rng() < 0.5 ? -1 : 1) : 0;
+    const len = type === 'bigair' ? 9 : 7;
+    const glb = type === 'bigair' ? glbClone('bigair') : glbClone('ramp');
+    const mesh = glb || new THREE.Mesh(type === 'bigair' ? bigairGeo : rampGeo, MAT.ramp);
+    const isGLB = !!glb;
+    // The slope falls 0.16/m, so the wedge is tilted -0.158 rad about X to
+    // follow the ground. Primitive geometry's origin is its low edge (place
+    // at rz); the GLB is centred on its origin (place at rz-len/2).
+    const mz = isGLB ? rz - len/2 : rz;
+    mesh.position.set(rx, groundH(rx, mz) - 0.1, mz);
+    mesh.rotation.y = (type === 'hip' ? dir * (0.35 + rng()*0.15) : (rng()-0.5)*0.2) + (isGLB ? 0 : Math.PI/2);
+    mesh.rotation.x = -0.158;
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    seg.group.add(mesh);
+    if (!isGLB){
+      const lip = new THREE.Mesh(rampLipGeo, MAT.rampEdge);
+      lip.position.set(rx, groundH(rx, rz - len + 0.4) + (type === 'bigair' ? 3.5 : 2.3), rz - len + 0.4);
+      seg.group.add(lip);
+    }
+    const rec = { x:rx, z:rz, type, dir, used:false, landZ0: rz - 8, landZ1: rz - 26 };
+    seg.ramps.push(rec); rampSpots.push(rec);
+    return rec;
+  }
+  if (rng() < 0.92) spawnRamp();
+  if (rng() < 0.45) spawnRamp();
+
+  // --- obstacles: SPARSE by law. Off the trick lines (7m+ from the
+  // corridor), never in a ramp landing zone, never in the first 50 m.
+  // A style run should never meet one by accident.
+  const nObs = 1 + Math.min(2, Math.floor(distAtCenter / 900));
+  for (let i=0;i<nObs;i++){
+    const side = rng() < 0.5 ? -1 : 1;
+    const ox = corridor + side * (7 + rng()*10);
+    const oz = zTop - rng()*(SEG_LEN-10);
+    if (Math.abs(ox) > 24) continue;
+    if (zAt(oz) < 50) continue; // the first 50m are a clear drop-in
+    let inLanding = false;
+    for (const r of seg.ramps) if (oz < r.landZ0 + 2 && oz > r.landZ1 - 2) inLanding = true;
+    if (inLanding) continue;
+    if (rng() < 0.5){
+      const s = 0.9 + rng()*1.3;
+      const rockGLB = glbClone('rock');
+      if (rockGLB){
+        rockGLB.scale.setScalar(s / 1.1);
+        rockGLB.position.set(ox, groundH(ox, oz), oz);
+        rockGLB.rotation.y = rng() * 3;
+        seg.group.add(rockGLB);
+      } else {
+        const rock = new THREE.Mesh(GEO.rock, rng() < 0.5 ? MAT.rock : MAT.rockDark);
+        rock.scale.set(s, s*(0.7+rng()*0.5), s);
+        rock.rotation.set(rng()*3, rng()*3, rng()*3);
+        addMesh(seg, rock, ox, oz);
+        rock.position.y += s*0.25;
+      }
+      seg.obstacles.push({ x:ox, z:oz, r:s*1.05, h:s*1.5, kind:'rock' });
+    } else {
+      const s = 0.9 + rng()*1.1;
+      const treeGLB = glbClone('pine');
+      if (treeGLB){
+        treeGLB.scale.setScalar(s * 0.85);
+        treeGLB.position.set(ox, groundH(ox, oz), oz);
+        treeGLB.rotation.y = rng() * 3;
+        seg.group.add(treeGLB);
+      } else {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(GEO.trunk, MAT.trunk);
+      trunk.position.y = 0.8; trunk.castShadow = true;
+      const c1 = new THREE.Mesh(GEO.cone, MAT.pine);
+      c1.scale.set(1.7*s, 2.6*s, 1.7*s); c1.position.y = 2.6*s; c1.castShadow = true;
+      const c2 = new THREE.Mesh(GEO.cone, MAT.pine);
+      c2.scale.set(1.25*s, 2.0*s, 1.25*s); c2.position.y = 4.1*s; c2.castShadow = true;
+      const cap = new THREE.Mesh(GEO.cone, MAT.pineSnow);
+      cap.scale.set(0.85*s, 1.1*s, 0.85*s); cap.position.y = 5.2*s;
+      tree.add(trunk, c1, c2, cap);
+      tree.position.set(ox, groundH(ox, oz), oz);
+      seg.group.add(tree);
+      }
+      seg.obstacles.push({ x:ox, z:oz, r:0.9*s, h:5.4*s, kind:'pine' });
+    }
+  }
+
+  // --- ember shards: a line to thread; arced over a big-air jump when
+  // one is in the segment, so the style line pays.
+  const big = seg.ramps.find(r => r.type === 'bigair');
+  const arcOver = !!big && rng() < 0.7;
+  const lineX = arcOver ? big.x : corridor + (rng()-0.5)*8;
+  const lineZ = arcOver ? big.z - 2 : zTop - 8 - rng()*24;
+  for (let i=0;i<5;i++){
+    const sz = lineZ + i*3.2;
+    const sx = lineX + Math.sin(i*0.9)*1.6;
+    const shard = new THREE.Mesh(GEO.shard, MAT.shard);
+    const gy = groundH(sx, sz);
+    shard.position.set(sx, gy + 1.3 + (arcOver ? 1.8*Math.sin((i/4)*Math.PI) : 0), sz);
+    shard.userData.baseY = shard.position.y;
+    shard.userData.phase = i * 1.3;
+    seg.group.add(shard);
+    seg.shards.push({ mesh:shard, x:sx, z:sz, taken:false });
+  }
+}
+function recycleSegment(seg, newIdx, newZc, distAtCenter){
+  seg.idx = newIdx; seg.zc = newZc;
+  seg.group.position.z = 0;
+  seg.mesh.position.set(0, 0, newZc);
+  clearSegment(seg);
+  spawnSegment(seg, distAtCenter);
+  paintSegment(seg);
+}
+
+// --- rider (primitives only, readable silhouette) -----------------------------
+const rider = new THREE.Group();
+rider.rotation.order = 'YXZ'; // yaw (steer) then pitch then carve roll
+const riderParts = {};
+// trickMount carries the whole rider+board so spins and flips rotate the
+// visible body in the air; the rider group itself keeps only the carve
+// lean and the takeoff pitch. Reset to identity on every landing.
+const trickMount = new THREE.Group();
+trickMount.rotation.order = 'YXZ';
+rider.add(trickMount);
+// the board rides in its own subgroup so it can stay near-flat while the
+// rider's body leans into a carve (a carving board edges in; it does not
+// tilt with the torso). Counter-rotated in the update loop.
+let boardMount = new THREE.Group();
+{
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 2.1), MAT.board);
+  board.position.y = 0.1; board.castShadow = true;
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 2.14), MAT.boardEdge);
+  edge.position.y = 0.06;
+  boardMount.add(board, edge);
+  const bootF = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.5), MAT.pants);
+  bootF.position.set(0, 0.26, 0.55);
+  const bootB = bootF.clone(); bootB.position.z = -0.55;
+  const legF = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.75, 6), MAT.pants);
+  legF.position.set(0, 0.62, 0.5); legF.rotation.x = 0.35;
+  const legB = legF.clone(); legB.position.z = -0.5; legB.rotation.x = -0.3;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.85, 8), MAT.jacket);
+  torso.position.set(0, 1.35, 0.05); torso.rotation.x = 0.28; torso.castShadow = true;
+  const armF = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.7, 6), MAT.jacket);
+  armF.position.set(0.32, 1.45, 0.45); armF.rotation.z = -0.9; armF.rotation.x = 0.3;
+  const armB = armF.clone(); armB.position.set(-0.32, 1.45, -0.35); armB.rotation.z = 0.9; armB.rotation.x = -0.3;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), MAT.skin);
+  head.position.set(0, 1.95, 0.18);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10, 0, Math.PI*2, 0, Math.PI*0.55), MAT.helmet);
+  helmet.position.set(0, 2.0, 0.18);
+  const goggle = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.18), MAT.goggle);
+  goggle.position.set(0, 1.98, -0.06);
+  trickMount.add(boardMount, bootF, bootB, legF, legB, torso, armF, armB, head, helmet, goggle);
+  riderParts.torso = torso; riderParts.armF = armF; riderParts.armB = armB;
+  rider.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+scene.add(rider);
+
+// --- Blender hero assets (GLB) — parts-file method; primitives stay as fallback
+const glbAssets = {};
+function glbClone(name){
+  const s = glbAssets[name];
+  if (!s) return null;
+  const c = s.clone();
+  c.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return c;
+}
+async function loadGLBs(){
+  try {
+    const loader = new GLTFLoader();
+    const load = n => loader.loadAsync(`./assets/${n}.glb`);
+    const [riderG, boardG, rampG, pineG, rockG] = await Promise.race([
+      Promise.all([load('rider'), load('board'), load('ramp'), load('pine'), load('rock')]),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('glb timeout')), 8000)),
+    ]);
+    glbAssets.rider = riderG.scene; glbAssets.board = boardG.scene;
+    glbAssets.ramp = rampG.scene; glbAssets.pine = pineG.scene; glbAssets.rock = rockG.scene;
+    try { glbAssets.bigair = (await load('bigair')).scene; } catch (e) { glbAssets.bigair = null; }
+    // swap the rider: GLB rider + GLB board replace the primitive group children
+    for (const m of [...trickMount.children]) trickMount.remove(m);
+    trickMount.add(glbClone('rider'));
+    boardMount = new THREE.Group();
+    boardMount.add(glbClone('board'));
+    trickMount.add(boardMount);
+    riderParts.torso = null; riderParts.armF = null; riderParts.armB = null;
+    window.__ashfallGLB = true;
+  } catch (e){ window.__ashfallGLB = false; }
+}
+
+// --- particles ----------------------------------------------------------------
+// snowfall: one Points cloud, box wrapped around the camera
+const SNOW_N = 1100;
+const snowGeo = new THREE.BufferGeometry();
+const snowPos = new Float32Array(SNOW_N*3), snowSpd = new Float32Array(SNOW_N);
+for (let i=0;i<SNOW_N;i++){
+  snowPos[i*3] = (Math.random()-0.5)*90; snowPos[i*3+1] = Math.random()*32; snowPos[i*3+2] = (Math.random()-0.5)*90;
+  snowSpd[i] = 2.5 + Math.random()*3.5;
+}
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color:0xffffff, size:0.14, transparent:true, opacity:0.85, sizeAttenuation:true }));
+scene.add(snow);
+
+// embers: small pool, spawned as ambient ashfall around the rider
+const EMB_N = 260;
+const embGeo = new THREE.BufferGeometry();
+const embPos = new Float32Array(EMB_N*3), embLife = new Float32Array(EMB_N), embVel = new Float32Array(EMB_N*3);
+for (let i=0;i<EMB_N;i++){ embPos[i*3+1] = -999; embLife[i] = 0; }
+embGeo.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
+const embCols = new Float32Array(EMB_N*3);
+embGeo.setAttribute('color', new THREE.BufferAttribute(embCols, 3));
+const embers = new THREE.Points(embGeo, new THREE.PointsMaterial({ size:0.32, vertexColors:true, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false }));
+scene.add(embers);
+let embCursor = 0;
+function spawnEmber(x, y, z){
+  const i = embCursor; embCursor = (embCursor+1) % EMB_N;
+  embPos[i*3] = x + (Math.random()-0.5)*2; embPos[i*3+1] = y; embPos[i*3+2] = z + (Math.random()-0.5)*2;
+  embVel[i*3] = (Math.random()-0.5)*1.2; embVel[i*3+1] = 2.5 + Math.random()*3.5; embVel[i*3+2] = (Math.random()-0.5)*1.2;
+  embLife[i] = 1.2 + Math.random()*1.4;
+}
+
+// powder spray: pool emitted at the board tail
+const POW_N = 180;
+const powGeo = new THREE.BufferGeometry();
+const powPos = new Float32Array(POW_N*3), powLife = new Float32Array(POW_N), powVel = new Float32Array(POW_N*3);
+for (let i=0;i<POW_N;i++){ powPos[i*3+1] = -999; powLife[i] = 0; }
+powGeo.setAttribute('position', new THREE.BufferAttribute(powPos, 3));
+const powder = new THREE.Points(powGeo, new THREE.PointsMaterial({ color:0xf4f8ff, size:0.5, transparent:true, opacity:0.75, sizeAttenuation:true }));
+scene.add(powder);
+let powCursor = 0;
+function spawnPowder(x, y, z, n, spread){
+  for (let k=0;k<n;k++){
+    const i = powCursor; powCursor = (powCursor+1) % POW_N;
+    powPos[i*3] = x + (Math.random()-0.5)*spread; powPos[i*3+1] = y + Math.random()*0.3; powPos[i*3+2] = z + (Math.random()-0.5)*spread;
+    powVel[i*3] = (Math.random()-0.5)*3; powVel[i*3+1] = 1 + Math.random()*2.5; powVel[i*3+2] = 2 + Math.random()*3;
+    powLife[i] = 0.5 + Math.random()*0.5;
+  }
+}
+
+// speed streaks: thin white bars at the screen edges when fast
+const STK_N = 22;
+const streakMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0 });
+const streaks = [];
+{
+  const g = new THREE.BoxGeometry(0.03, 0.03, 3.2);
+  for (let i=0;i<STK_N;i++){
+    const m = new THREE.Mesh(g, streakMat);
+    m.position.set((Math.random()<0.5?-1:1)*(7+Math.random()*13), 0, 0);
+    scene.add(m); streaks.push(m);
+  }
+}
+
+// --- game state ---------------------------------------------------------------
+const BEST_KEY = 'ashfall-descent-best';
+let best = 0; try { best = Number(localStorage.getItem(BEST_KEY) || 0) || 0; } catch(e){}
+const G = {
+  state: 'menu',           // menu | riding | crashed
+  distance: 0, speed: 14, baseSpeed: 14,
+  x: 0, y: 0, vy: 0, grounded: true,
+  steer: 0, steerTarget: 0, latV: 0,
+  shards: 0, score: 0, airTime: 0, airBonus: 0,
+  boost: 1, boostT: 0, shake: 0, crashReason: '',
+  time: 0, fps: 0, fpsEMA: 60,
+  jumpCd: 0, dead: false,
+  // --- trick state: target-based rotation. Each flick adds 180 deg of
+  // target; the rider rotates toward the target at TRICK_RATE deg/s and
+  // stops exactly on it, so a trick is only as big as the air allows.
+  // Landing is judged on the residue of the accumulated angle mod 360.
+  // HEADING: the rider's persistent facing — 0 regular, 180 switch. A
+  // 540 or 900 lands switch (board reversed, 2.5 turns), which is a real
+  // stomp, not a bail: spin residue is judged against 180-deg multiples,
+  // flips against 360 (a half flip cannot land).
+  spinAcc: 0, flipAcc: 0, spinTarget: 0, flipTarget: 0, heading: 0,
+  combo: 0, trickScore: 0, tricksLanded: 0, bails: 0,
+  lastTrick: null, // {name, points, quality: 'clean'|'sketchy'|'bail'}
+};
+let camFov = 62;
+
+function resetRun(){
+  G.distance = 0; G.speed = 14; G.x = 0; G.vy = 0; G.grounded = true;
+  G.steer = 0; G.steerTarget = 0; G.latV = 0;
+  G.shards = 0; G.score = 0; G.airTime = 0; G.airBonus = 0; G.boost = 1; G.boostT = 0;
+  G.crashReason = ''; G.dead = false; G.time = 0;
+  G.spinAcc = 0; G.flipAcc = 0; G.spinTarget = 0; G.flipTarget = 0; G.heading = 0;
+  G.combo = 0; G.trickScore = 0; G.tricksLanded = 0; G.bails = 0; G.lastTrick = null;
+  trickMount.rotation.set(0, 0, 0);
+  // rebuild terrain from the start
+  let zc = 32;
+  const sorted = [...segments].sort((a,b) => b.zc - a.zc);
+  for (const seg of sorted){ recycleSegment(seg, Math.round(zc/SEG_LEN), zc, -zc); zc -= SEG_LEN; }
+  const gy = groundH(0, 0);
+  G.y = gy;
+  rider.position.set(0, gy, 0);
+  rider.rotation.set(0, 0, 0);
+  updateHUD();
+}
+function startGame(){
+  if (!window.__ashfallReady) return; // still loading hero assets
+  resetRun();
+  G.state = 'riding';
+  $('menu').classList.add('hidden');
+  $('crash').classList.add('hidden');
+  $('hint').style.opacity = '1';
+  setTimeout(() => { $('hint').style.opacity = '0'; }, 5000);
+  toast('DROP IN', 'carve the fall line');
+}
+function crash(reason){
+  if (G.state !== 'riding') return;
+  G.state = 'crashed'; G.crashReason = reason; G.dead = true; G.shake = 0.6;
+  const d = Math.floor(G.distance);
+  const isBest = d > best;
+  if (isBest){ best = d; try { localStorage.setItem(BEST_KEY, String(best)); } catch(e){} }
+  const titles = { rock:['ROCKED','that boulder had right of way'], pine:['PINE-DOWN','tree 1, rider 0'] };
+  const t = titles[reason] || ['WRECKED','the mountain wins this one'];
+  $('crashKicker').textContent = isBest ? 'NEW BEST RUN' : 'RUN OVER';
+  $('crashTitle').textContent = t[0];
+  $('crashStats').innerHTML =
+    `Distance &nbsp;<b>${d} m</b><br>Shards &nbsp;<b>${G.shards}</b> &nbsp;&middot;&nbsp; Air bonus &nbsp;<b>${Math.floor(G.airBonus)}</b><br>` +
+    `Tricks landed &nbsp;<b>${G.tricksLanded}</b> &nbsp;&middot;&nbsp; Trick points &nbsp;<b>${Math.floor(G.trickScore)}</b> &nbsp;&middot;&nbsp; Bails &nbsp;<b>${G.bails}</b><br>` +
+    `Score &nbsp;<b>${Math.floor(G.score)}</b><br>Best &nbsp;<b>${best} m</b> &nbsp;${isBest ? '&mdash; new best!' : ''}<br><span style="opacity:.75">${t[1]}</span>`;
+  $('crash').classList.remove('hidden');
+  updateHUD();
+}
+function toast(main, sub){
+  const el = $('toast');
+  el.innerHTML = main + (sub ? `<small>${sub}</small>` : '');
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 1100);
+}
+function updateHUD(){
+  $('score').innerHTML = `${Math.floor(G.score)}<small>SCORE &middot; ${Math.floor(G.distance)} M</small>`;
+  $('speed').innerHTML = `${Math.round(G.speed * 3.6)}<small>KM/H</small>`;
+  $('shards').innerHTML = `&#9670; <b>${G.shards}</b> shards`;
+  const comboEl = $('combo');
+  if (G.combo >= 2){ comboEl.style.display = 'block'; comboEl.innerHTML = `COMBO <b>&times;${(1 + 0.25*(G.combo-1)).toFixed(2).replace(/\.?0+$/,'')}</b> &middot; ${G.combo} tricks`; }
+  else comboEl.style.display = 'none';
+  if (!MUTE_FPS) $('fps').textContent = `${Math.round(G.fps)} fps`;
+}
+function trickBar(text){
+  const el = $('trickbar');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(trickBar._t);
+  trickBar._t = setTimeout(() => el.classList.remove('show'), 1400);
+}
+
+// --- trick scoring -----------------------------------------------------------
+// Points by completed rotation. Spin table is per 180 deg of target reached;
+// flip is per full 360. McTwist = flip + spin in the same air, x1.5.
+const SPIN_POINTS = { 180:50, 360:100, 540:200, 720:350, 900:500, 1080:700, 1260:900, 1440:1100 };
+const FLIP_POINTS = { 360:300, 720:650, 1080:1000 };
+const TRICK_RATE = 720; // deg/s the rider rotates toward the flick target
+const CLEAN_WINDOW = 40;   // deg off a stompable multiple = clean stomp
+const SKETCHY_WINDOW = 70; // deg off = sketchy (half points, no boost)
+function residue(deg){
+  const r = ((deg % 360) + 360) % 360;
+  return Math.min(r, 360 - r); // distance from the nearest clean multiple of 360 (flips)
+}
+function residue180(deg){
+  const r = ((deg % 180) + 180) % 180;
+  return Math.min(r, 180 - r); // distance from the nearest 180 multiple (spins: 540/900 land switch)
+}
+function trickName(spinDeg, flipDeg){
+  const spin = Math.round(Math.abs(spinDeg) / 180) * 180;
+  const flip = Math.round(Math.abs(flipDeg) / 180) * 180;
+  if (flip >= 360 && spin >= 360) return `McTWIST ${spin}`;
+  if (flip >= 360){
+    const n = flip / 360;
+    const dir = flipDeg < 0 ? 'FRONTFLIP' : 'BACKFLIP';
+    return (n > 1 ? 'DOUBLE ' : '') + dir;
+  }
+  if (spin >= 180) return `${spin} SPIN`;
+  return null;
+}
+function trickPoints(spinDeg, flipDeg){
+  const spin = Math.round(Math.abs(spinDeg) / 180) * 180;
+  const flip = Math.round(Math.abs(flipDeg) / 180) * 180;
+  const sp = SPIN_POINTS[spin] || 0;
+  const fp = FLIP_POINTS[flip] || 0;
+  if (flip >= 360 && spin >= 360) return Math.round((sp + fp) * 1.5);
+  return sp + fp;
+}
+// Called on landing when the rider was airborne with rotation (or a long
+// plain jump). Banks points on a clean stomp, halves them sketchy, and on
+// a bail the combo dies and speed is cut — but the run goes on.
+function judgeLanding(){
+  const name = trickName(G.spinAcc, G.flipAcc);
+  // Spins are judged against 180-deg multiples (540/900 land switch);
+  // flips against 360 (a half flip cannot land). Judged on the angle
+  // actually stomped, not the flick target: flicking for a 900 and
+  // landing a clean 360 banks a 360.
+  const spinRes = residue180(G.spinAcc), flipRes = residue(G.flipAcc);
+  const worst = Math.max(spinRes, flipRes);
+  if (!name && G.airTime <= 0.35){
+    if (G.airTime > 0.08) G.shake = Math.max(G.shake, 0.12); // small hop, small thud
+    return; // plain short hop, nothing to judge
+  }
+  // the heading the rider ends up on: nearest 180 multiple of the spin
+  const landedSpin = Math.round(G.spinAcc / 180) * 180;
+  const landedHeading = (((G.heading + landedSpin) % 360) + 360) % 360;
+  const landedSwitch = landedHeading === 180;
+  if (worst <= CLEAN_WINDOW){
+    const base = name ? trickPoints(G.spinAcc, G.flipAcc) : 0;
+    if (name){
+      G.combo += 1;
+      const mult = 1 + 0.25 * (G.combo - 1);
+      const pts = Math.round(base * mult);
+      G.trickScore += pts; G.tricksLanded += 1;
+      G.lastTrick = { name, points: pts, quality: 'clean' };
+      G.boost = Math.max(G.boost, 1.25); G.boostT = 2.0;
+      toast(name + (landedSwitch ? ' · SWITCH' : ''), `+${pts}${G.combo > 1 ? ` &middot; combo x${mult.toFixed(2).replace(/\.?0+$/,'')}` : ''} &middot; boost`);
+      trickBar(`${name}${landedSwitch ? ' SWITCH' : ''}  +${pts}`);
+    } else {
+      G.boost = Math.max(G.boost, 1.18);
+      G.airBonus += G.airTime * 25;
+      toast('CLEAN LANDING', `+${Math.floor(G.airTime*25)} air bonus`);
+    }
+    G.heading = landedHeading;
+    spawnPowder(G.x, G.y + 0.2, -G.distance, 22, 2.2);
+  } else if (worst <= SKETCHY_WINDOW){
+    const base = name ? trickPoints(G.spinAcc, G.flipAcc) : 0;
+    if (name){
+      const pts = Math.round(base * 0.5);
+      G.trickScore += pts; G.tricksLanded += 1;
+      G.lastTrick = { name, points: pts, quality: 'sketchy' };
+      toast('SKETCHY ' + name, `+${pts} &middot; half points, no boost`);
+      trickBar(`SKETCHY ${name}  +${pts}`);
+    } else {
+      G.airBonus += G.airTime * 12;
+      toast('SKETCHY LANDING', 'no boost');
+    }
+    G.heading = landedHeading;
+    G.boost = Math.min(G.boost, 0.85); // small speed penalty, decays back to 1
+    G.shake = Math.max(G.shake, 0.2);
+  } else {
+    G.bails += 1;
+    if (G.combo > 0) toast('BAIL', 'combo lost');
+    else toast('BAIL', name ? `${name} not stomped` : 'not stomped');
+    trickBar('BAIL — combo lost');
+    G.combo = 0;
+    G.boost = 0.65; G.boostT = 1.5;
+    G.shake = Math.max(G.shake, 0.35);
+    G.lastTrick = name ? { name, points: 0, quality: 'bail' } : null;
+    spawnPowder(G.x, G.y + 0.2, -G.distance, 14, 2.0);
+    // heading stays where it was — the rider stumbles back to their old stance
+  }
+  G.spinAcc = 0; G.flipAcc = 0; G.spinTarget = 0; G.flipTarget = 0;
+  trickMount.rotation.set(THREE.MathUtils.degToRad(G.flipAcc), -THREE.MathUtils.degToRad(G.heading), 0);
+}
+
+// --- input: touch-first. Drag carves (ground and air), tap jumps, and a
+// FLICK while airborne is a trick: fast swipe, one flick = 180 deg of
+// target rotation. Left/right flicks spin, up flick backflips, down flick
+// frontflips, diagonal flicks do both (McTwist territory). A slow drag
+// never fires a trick — only speed counts — so carving and tricking can
+// share one thumb without fighting each other. Keyboard is secondary:
+// tap an arrow in the air to add 180 deg the same way.
+// ---------------------------------------------------------------------------
+let dragId = null, dragX0 = 0, dragY0 = 0, dragSteer0 = 0, dragMoved = 0, dragT0 = 0;
+let lastX = 0, lastY = 0, lastT = 0;
+let flickAccX = 0, flickAccY = 0, flickT0 = 0, flickCoolUntil = 0, flickFired = false;
+const keys = {};
+function fireFlick(dx, dy, now){
+  // Touch-only entry: fires only while airborne. One flick = 180 deg.
+  if (G.state !== 'riding' || G.grounded) return;
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (ax > ay * 1.2){
+    G.spinTarget += (dx > 0 ? 180 : -180);
+  } else if (ay > ax * 1.2){
+    G.flipTarget += (dy < 0 ? 180 : -180); // up = backflip, down = frontflip
+  } else {
+    G.spinTarget += (dx > 0 ? 180 : -180);
+    G.flipTarget += (dy < 0 ? 180 : -180);
+  }
+  flickFired = true;
+  // rebase the drag so the flick's displacement doesn't swerve the rider
+  dragX0 = lastX; dragSteer0 = G.steerTarget;
+  flickAccX = 0; flickAccY = 0;
+  flickCoolUntil = now + 90;
+}
+function airKeyTrick(code){
+  // Keyboard secondary scheme: one physical press = 180 deg, like a flick.
+  if (G.state !== 'riding' || G.grounded) return;
+  if (code === 'ArrowLeft') G.spinTarget -= 180;
+  else if (code === 'ArrowRight') G.spinTarget += 180;
+  else if (code === 'ArrowUp') G.flipTarget += 180;   // backflip
+  else if (code === 'ArrowDown') G.flipTarget -= 180; // frontflip
+}
+window.addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (e.code === 'Space') doJump();
+  else if (G.state === 'riding' && !G.grounded && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) airKeyTrick(e.code);
+  else if (e.code === 'ArrowUp' && G.state === 'riding') doJump();
+  if (e.code === 'Enter' && G.state !== 'riding') startGame();
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
+    G.steerTarget = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  }
+});
+canvas.addEventListener('pointerdown', e => {
+  dragId = e.pointerId; dragX0 = e.clientX; dragY0 = e.clientY; dragSteer0 = G.steerTarget;
+  dragMoved = 0; dragT0 = performance.now();
+  lastX = e.clientX; lastY = e.clientY; lastT = performance.now();
+  flickAccX = 0; flickAccY = 0; flickT0 = performance.now(); flickFired = false;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== dragId) return;
+  // Gesture timing uses performance.now() (processing time). e.timeStamp was
+  // tried and REJECTED: CDP-dispatched touch events carry timeStamp 0 in
+  // this Chromium (probe 2026-12-07), so it cannot separate a fast flick
+  // from a slow drag at all. On real hardware processing time ≈ dispatch
+  // time; in the proof rig slow gestures are PACED (one CDP round-trip per
+  // move) so their processing times stay faithful too.
+  const now = performance.now();
+  const dx = e.clientX - dragX0;
+  dragMoved = Math.max(dragMoved, Math.abs(dx), Math.abs(e.clientY - dragY0));
+  G.steerTarget = Math.max(-1, Math.min(1, dragSteer0 + dx / 90));
+  // flick detection, airborne only: a fast swipe segment fires once per
+  // stroke (flickFired guards the second fire a long swipe would cause).
+  if (G.state === 'riding' && !G.grounded && !flickFired){
+    const segDx = e.clientX - lastX, segDy = e.clientY - lastY;
+    if (now - flickT0 > 220){ flickAccX = 0; flickAccY = 0; flickT0 = now; }
+    flickAccX += segDx; flickAccY += segDy;
+    const mag = Math.hypot(flickAccX, flickAccY);
+    if (mag >= 50 && now - flickT0 <= 220 && now >= flickCoolUntil){
+      fireFlick(flickAccX, flickAccY, now);
+      flickT0 = now;
+    }
+  }
+  lastX = e.clientX; lastY = e.clientY; lastT = now;
+});
+canvas.addEventListener('pointerup', e => {
+  if (e.pointerId !== dragId) return;
+  dragId = null;
+  const dtMs = performance.now() - dragT0;
+  const totalDx = e.clientX - dragX0, totalDy = e.clientY - dragY0;
+  const quick = dtMs < 250;
+  if (G.state === 'riding' && quick && dragMoved < 14) doJump();
+  else if (G.state !== 'riding' && quick && dragMoved < 14) startGame();
+  // a fast swipe that never fired mid-stroke (sparse move events) still counts
+  else if (G.state === 'riding' && !G.grounded && !flickFired && quick && Math.hypot(totalDx, totalDy) >= 40){
+    fireFlick(totalDx, totalDy, performance.now());
+  }
+  G.steerTarget = keys.ArrowLeft ? -1 : keys.ArrowRight ? 1 : G.steerTarget * 0.4;
+});
+$('playBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+$('crash').addEventListener('click', e => { if (e.target.id === 'crash') startGame(); });
+function doJump(){
+  if (G.state !== 'riding' || !G.grounded || G.jumpCd > 0) return;
+  G.vy = 9.5 + G.speed * 0.06;
+  G.grounded = false; G.jumpCd = 0.35; G.airTime = 0;
+  spawnPowder(G.x, G.y + 0.2, -G.distance, 10, 1.2);
+}
+
+// --- terrain segment recycling -------------------------------------------------
+function ensureSegments(){
+  // rider z = -distance; keep 5 segments covering [riderZ-224, riderZ+96].
+  // Loop so a big jump (proof warp) catches up in one frame.
+  const riderZ = -G.distance;
+  for (let guard = 0; guard < 8; guard++){
+    let minSeg = segments[0], maxSeg = segments[0];
+    for (const s of segments){ if (s.zc < minSeg.zc) minSeg = s; if (s.zc > maxSeg.zc) maxSeg = s; }
+    if (riderZ < minSeg.zc - SEG_LEN/2){
+      const newZc = minSeg.zc - SEG_LEN;
+      recycleSegment(minSeg, Math.round(newZc/SEG_LEN), newZc, -newZc);
+    } else if (riderZ > maxSeg.zc + SEG_LEN/2 - 10){
+      const newZc = maxSeg.zc + SEG_LEN;
+      recycleSegment(maxSeg, Math.round(newZc/SEG_LEN), newZc, -newZc);
+    } else break;
+  }
+}
+function segmentAt(z){
+  for (const s of segments) if (Math.abs(z - s.zc) <= SEG_LEN/2 + 1) return s;
+  return null;
+}
+
+// --- per-frame update -----------------------------------------------------------
+const clock = new THREE.Clock();
+let hudT = 0;
+const tmpV = new THREE.Vector3();
+
+function segNear(z){
+  const out = [];
+  for (const s of segments) if (Math.abs(z - s.zc) <= SEG_LEN) out.push(s);
+  return out;
+}
+function update(dt){
+  G.time += dt;
+  if (G.jumpCd > 0) G.jumpCd -= dt;
+
+  // --- speed: ramps with distance, boost decays back to 1 ---
+  const target = Math.min(33, 14 + G.distance * 0.0045);
+  G.boost += (1 - G.boost) * Math.min(1, dt * 0.9);
+  G.speed = target * G.boost;
+
+  // --- steering ---
+  let keySteer = 0;
+  if (keys.ArrowLeft) keySteer -= 1;
+  if (keys.ArrowRight) keySteer += 1;
+  if (keySteer !== 0) G.steerTarget = keySteer;
+  G.steer += (G.steerTarget - G.steer) * Math.min(1, dt * 7);
+  const latTarget = G.steer * (7 + G.speed * 0.28);
+  G.latV += (latTarget - G.latV) * Math.min(1, dt * 9);
+  G.x += G.latV * dt;
+  if (G.x > 21){ G.x = 21; G.latV *= -0.35; G.speed *= 0.985; }
+  if (G.x < -21){ G.x = -21; G.latV *= -0.35; G.speed *= 0.985; }
+
+  const riderZ = -G.distance;
+  const gh = groundH(G.x, riderZ);
+
+  // --- vertical ---
+  if (G.grounded){
+    if (gh < G.y - 3.5){ G.grounded = false; G.vy = 0; } // ground fell away
+    else G.y = gh;
+  } else {
+    G.vy -= 22 * dt;
+    G.y += G.vy * dt;
+    G.airTime += dt;
+    if (G.y <= gh){
+      // landing: an obstacle under the board still ends the run, but a
+      // bad trick landing only costs the combo (see judgeLanding).
+      const ob = obstacleAt(G.x, riderZ, G.y - gh);
+      if (ob){ crash(ob.kind === 'pine' ? 'pine' : 'rock'); return; }
+      G.y = gh; G.grounded = true;
+      judgeLanding();
+      G.airTime = 0;
+    }
+  }
+
+  G.distance += G.speed * dt;
+  const rz2 = -G.distance;
+
+  // --- ramps: crossing the wedge while grounded launches you. Big-air
+  // jumps throw you higher and longer (the 900 / McTwist air); hips kick
+  // you sideways as well as up.
+  for (const s of segNear(rz2)){
+    for (const r of s.ramps){
+      const len = r.type === 'bigair' ? 9.5 : 7.5;
+      if (!r.used && G.grounded && rz2 < r.z - 0.5 && rz2 > r.z - len && Math.abs(G.x - r.x) < 2.7){
+        r.used = true;
+        G.vy = r.type === 'bigair' ? 13.5 + G.speed * 0.10
+             : r.type === 'hip' ? 11 + G.speed * 0.08
+             : 10.5 + G.speed * 0.08;
+        G.grounded = false; G.airTime = 0;
+        if (r.type === 'hip') G.latV += r.dir * 4.5;
+        toast(r.type === 'bigair' ? 'BIG AIR!' : r.type === 'hip' ? 'HIP!' : 'AIR!', 'flick to trick — land clean for a boost');
+      }
+    }
+    // --- obstacles (grounded, or low air under the obstacle's height) ---
+    for (const ob of s.obstacles){
+      if (Math.abs(rz2 - ob.z) < 1.1 && Math.abs(G.x - ob.x) < ob.r + 0.55 && (G.y - groundH(G.x, rz2)) < ob.h){
+        crash(ob.kind === 'pine' ? 'pine' : 'rock'); return;
+      }
+    }
+    // --- shards ---
+    for (const sh of s.shards){
+      if (!sh.taken && Math.abs(rz2 - sh.z) < 1.7 && Math.abs(G.x - sh.x) < 1.7 && Math.abs(G.y - sh.mesh.position.y) < 2.4){
+        sh.taken = true; sh.mesh.visible = false;
+        G.shards++; G.score += 50;
+        spawnEmber(sh.x, sh.mesh.position.y, sh.z);
+        spawnEmber(sh.x, sh.mesh.position.y, sh.z);
+      }
+    }
+  }
+
+  // --- trick rotation: ease the accumulated angle toward the flick
+  // target at TRICK_RATE and stop exactly on it. The visible rider spins
+  // and flips with the accumulated angle, so what you see is what lands.
+  if (!G.grounded){
+    const step = TRICK_RATE * dt;
+    G.spinAcc += Math.sign(G.spinTarget - G.spinAcc) * Math.min(Math.abs(G.spinTarget - G.spinAcc), step);
+    G.flipAcc += Math.sign(G.flipTarget - G.flipAcc) * Math.min(Math.abs(G.flipTarget - G.flipAcc), step);
+    trickMount.rotation.y = -THREE.MathUtils.degToRad(G.heading + G.spinAcc); // flick right = frontside; heading 180 = riding switch
+    trickMount.rotation.x = THREE.MathUtils.degToRad(G.flipAcc);  // swipe up = backflip
+  }
+
+  // --- rider pose ---
+  rider.position.set(G.x, G.y, rz2);
+  rider.rotation.z = -G.steer * 0.5;
+  rider.rotation.y = -G.steer * 0.22;
+  // board stays near-flat: cancel 70% of the body lean (carving edge, not a tilt)
+  if (boardMount) boardMount.rotation.z = G.steer * 0.35;
+  rider.rotation.x = G.grounded ? (Math.abs(G.steer) > 0.4 ? 0.08 : 0) : THREE.MathUtils.clamp(-G.vy * 0.02, -0.28, 0.32);
+  if (riderParts.torso) riderParts.torso.rotation.x = 0.28 + (G.grounded ? 0 : -0.12);
+
+  // carve spray
+  if (G.grounded && Math.abs(G.steer) > 0.45){
+    spawnPowder(G.x - G.steer * 0.4, G.y + 0.15, rz2 + 0.9, 2, 0.8);
+  }
+
+  // --- score ---
+  G.score = G.distance + G.shards * 50 + G.airBonus + G.trickScore;
+
+  // --- camera: chase, banks into carves, pulls back in the air ---
+  const airLift = G.grounded ? 0 : 1.3;
+  tmpV.set(G.x * 0.8, G.y + 4.3 + airLift, rz2 + 9.5);
+  camera.position.lerp(tmpV, Math.min(1, dt * 7));
+  if (G.shake > 0){
+    camera.position.x += (Math.random()-0.5) * G.shake;
+    camera.position.y += (Math.random()-0.5) * G.shake;
+    G.shake = Math.max(0, G.shake - dt * 1.8);
+  }
+  camera.lookAt(G.x * 0.95, G.y + 1.1, rz2 - 12);
+  camera.rotateZ(-G.steer * 0.06);
+  const fovT = 62 + G.speed * 0.55;
+  if (Math.abs(fovT - camFov) > 0.05){ camFov += (fovT - camFov) * Math.min(1, dt * 3); camera.fov = camFov; camera.updateProjectionMatrix(); }
+
+  // --- sun + peaks follow the rider ---
+  sun.position.set(G.x + 45, G.y + 70, rz2 + 55);
+  sun.target.position.set(G.x, G.y, rz2 - 25);
+  fill.position.set(G.x + 10, G.y + 40, rz2 + 70);
+  fill.target.position.set(G.x, G.y, rz2 - 20);
+  skyDome.position.set(G.x, G.y, rz2 - 100);
+  sun.target.updateMatrixWorld();
+  sunSprite.position.set(G.x * 0.3 - 30, G.y + 30, rz2 - 380);
+  peaks.forEach((p, i) => { p.position.z = rz2 - 330 - i*55; p.position.y = G.y - 34 + (90 + i*37) * 0.28; });
+
+  // --- particles ---
+  updateSnow(dt);
+  updateEmbers(dt, rz2);
+  updatePowder(dt);
+  updateStreaks(dt, rz2);
+
+  // --- shard spin/bob ---
+  for (const s of segNear(rz2)){
+    for (const sh of s.shards){
+      if (sh.taken) continue;
+      sh.mesh.rotation.y += dt * 3;
+      sh.mesh.position.y = sh.mesh.userData.baseY + Math.sin(G.time * 2 + sh.mesh.userData.phase) * 0.16;
+    }
+  }
+
+  ensureSegments();
+  hudT += dt;
+  if (hudT > 0.12){ hudT = 0; updateHUD(); }
+}
+function obstacleAt(x, z, heightAboveGround){
+  for (const s of segNear(z)){
+    for (const ob of s.obstacles){
+      if (Math.abs(z - ob.z) < 1.1 && Math.abs(x - ob.x) < ob.r + 0.55 && heightAboveGround < ob.h) return ob;
+    }
+  }
+  return null;
+}
+function updateSnow(dt){
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  for (let i=0;i<SNOW_N;i++){
+    let y = snowPos[i*3+1] - snowSpd[i] * dt;
+    let x = snowPos[i*3] + Math.sin(G.time * 0.7 + i) * dt * 0.6;
+    let z = snowPos[i*3+2];
+    if (y < cy - 4){ y = cy + 26; x = cx + (Math.random()-0.5)*90; z = cz + (Math.random()-0.5)*90; }
+    if (x < cx - 45) x += 90; else if (x > cx + 45) x -= 90;
+    if (z < cz - 45) z += 90; else if (z > cz + 45) z -= 90;
+    snowPos[i*3] = x; snowPos[i*3+1] = y; snowPos[i*3+2] = z;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+}
+function updateEmbers(dt, riderZ){
+  // ambient ashfall: embers drift up around the rider as scenery — the
+  // volcano is atmosphere now, not a hazard, so they are not tied to any
+  // terrain feature.
+  if (Math.random() < 0.6){
+    spawnEmber(G.x + (Math.random()-0.5)*44, G.y + 4 + Math.random()*10, riderZ - Math.random()*55);
+  }
+  for (let i=0;i<EMB_N;i++){
+    if (embLife[i] <= 0) continue;
+    embLife[i] -= dt;
+    if (embLife[i] <= 0){ embPos[i*3+1] = -999; continue; }
+    embPos[i*3] += embVel[i*3] * dt;
+    embPos[i*3+1] += embVel[i*3+1] * dt;
+    embPos[i*3+2] += embVel[i*3+2] * dt;
+    embVel[i*3+1] += dt * 1.5;
+    const f = Math.min(1, embLife[i]);
+    embCols[i*3] = 1.0 * f + 0.3; embCols[i*3+1] = 0.45 * f; embCols[i*3+2] = 0.05 * f;
+  }
+  embGeo.attributes.position.needsUpdate = true;
+  embGeo.attributes.color.needsUpdate = true;
+}
+function updatePowder(dt){
+  for (let i=0;i<POW_N;i++){
+    if (powLife[i] <= 0) continue;
+    powLife[i] -= dt;
+    if (powLife[i] <= 0){ powPos[i*3+1] = -999; continue; }
+    powPos[i*3] += powVel[i*3] * dt;
+    powPos[i*3+1] += powVel[i*3+1] * dt;
+    powPos[i*3+2] += powVel[i*3+2] * dt;
+    powVel[i*3+1] -= 6 * dt;
+  }
+  powGeo.attributes.position.needsUpdate = true;
+}
+function updateStreaks(dt, riderZ){
+  const on = G.state === 'riding' && G.speed > 24;
+  streakMat.opacity += ((on ? Math.min(0.45, (G.speed - 24) / 22) : 0) - streakMat.opacity) * Math.min(1, dt * 4);
+  if (streakMat.opacity < 0.01) return;
+  for (const m of streaks){
+    m.position.z += G.speed * 1.7 * dt;
+    if (m.position.z > riderZ + 12){
+      m.position.z = riderZ - 55 - Math.random() * 25;
+      m.position.x = G.x + (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 13);
+      m.position.y = G.y + 1 + Math.random() * 5;
+    }
+  }
+}
+
+// --- boot ---------------------------------------------------------------------
+(async function init(){
+  await loadGLBs(); // hero assets; primitives stay if this fails
+  for (let i=0;i<NSEG;i++) buildSegment(i, 32 - i*SEG_LEN);
+  resetRun();
+  $('menuStats').innerHTML = best > 0 ? `Best run &nbsp;<b>${best} m</b>` : '';
+  updateHUD();
+  window.__ashfallReady = true;
+  frame();
+  if (AUTO) setTimeout(startGame, 400);
+})();
+
+window.__ashfall = {
+  get state(){ return G.state; }, get fps(){ return G.fps; },
+  get distance(){ return G.distance; }, get shards(){ return G.shards; },
+  get score(){ return G.score; }, get speed(){ return G.speed; },
+  get crashReason(){ return G.crashReason; }, get x(){ return G.x; },
+  get glb(){ return !!window.__ashfallGLB; },
+  get airborne(){ return !G.grounded; }, get y(){ return G.y; },
+  // trick state (proof hooks): accumulated/target angles in deg, combo,
+  // last judged trick, counts. spinTarget/flipTarget move only via flicks
+  // (touch) or air arrow keys; spinAcc/flipAcc ease toward them in update.
+  get spinDeg(){ return +G.spinAcc.toFixed(1); },
+  get flipDeg(){ return +G.flipAcc.toFixed(1); },
+  get heading(){ return G.heading; },
+  get spinTarget(){ return G.spinTarget; },
+  get flipTarget(){ return G.flipTarget; },
+  get combo(){ return G.combo; },
+  get trickScore(){ return Math.floor(G.trickScore); },
+  get tricksLanded(){ return G.tricksLanded; },
+  get bails(){ return G.bails; },
+  get lastTrick(){ return G.lastTrick; },
+  get airTime(){ return +G.airTime.toFixed(2); },
+  // distance (m) to the next ramp ahead of the rider, or null (proof hook)
+  get rampAhead(){
+    const rz = -G.distance; let best = null;
+    for (const s of segments) for (const r of s.ramps){
+      const d = rz - r.z;
+      if (d > 0 && (best === null || d < best.dist)) best = { x: r.x, type: r.type, dist: +d.toFixed(1) };
+    }
+    return best;
+  },
+  start: startGame,
+  // proof hooks only: move the rider down the mountain (segments recycle
+  // over the next frames) / set lateral position / force airtime with a
+  // given launch velocity (for trick tests). Not part of gameplay.
+  debug: {
+    warp(m){ G.distance = m; },
+    setX(x){ G.x = x; },
+    air(vy = 13){ if (G.state === 'riding'){ G.vy = vy; G.grounded = false; G.airTime = 0; } },
+    flick(dx, dy){ fireFlick(dx, dy, performance.now()); },
+    // loaded segments: full ramp/obstacle records + corridor (proof hook)
+    segments(){ return segments.map(s => ({ idx: s.idx, corridor: +(s.corridor ?? 0).toFixed(1), ramps: s.ramps, obstacles: s.obstacles, shards: s.shards.length })); },
+  },
+};
+
+function frame(){
+  requestAnimationFrame(frame);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(0.05, rawDt);
+  if (rawDt > 0){
+    const inst = 1 / rawDt;
+    G.fpsEMA += (inst - G.fpsEMA) * 0.05;
+    G.fps = G.fpsEMA;
+  }
+  if (G.state === 'riding') update(dt);
+  else {
+    // menu / crash: slow drift so the mountain is alive behind the screens
+    G.time += dt;
+    updateSnow(dt);
+    const rz = -G.distance;
+    updateEmbers(dt, rz);
+    updatePowder(dt);
+    camera.position.lerp(tmpV.set(G.x * 0.5, G.y + 5.5, rz + 11), Math.min(1, dt * 2));
+    camera.lookAt(G.x, G.y - 2.0, rz - 14);
+    sunSprite.position.set(-30, G.y + 30, rz - 380);
+  }
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
